@@ -1,0 +1,137 @@
+services:
+
+  redis_master:
+    user: "${USER_ID}:${GROUP_ID}"
+    image: redis:alpine
+    container_name: redis_stack_redis_master
+    command: redis-server --port ${REDIS_MASTER_PORT}
+    restart: unless-stopped
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "5"
+        compress: "true"
+    volumes:
+      - redis_master_data:/data
+    networks:
+      - redis_net
+    ports:
+      - ${REDIS_MASTER_PORT}:${REDIS_MASTER_PORT}
+
+  redis_slave:
+    user: "${USER_ID}:${GROUP_ID}"
+    image: redis:alpine
+    container_name: redis_stack_redis_slave
+    command: redis-server --port ${REDIS_SLAVE_PORT} --slaveof ${REDIS_MASTER_HOST} ${REDIS_MASTER_PORT}
+    restart: unless-stopped
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "5"
+        compress: "true"
+    volumes:
+      - redis_slave_data:/data
+    networks:
+      - redis_net
+    ports:
+      - ${REDIS_SLAVE_PORT}:${REDIS_SLAVE_PORT}
+
+  redis_sentinel:
+    image: redis:alpine
+    container_name: redis_stack_redis_sentinel
+    command: >
+      sh -c 'echo "bind 0.0.0.0" > /etc/sentinel.conf &&
+            echo "sentinel monitor ${REDIS_SENTINEL_MASTER_NAME} ${REDIS_MASTER_HOST} ${REDIS_MASTER_PORT} ${REDIS_SENTINEL_QUORUM}" >> /etc/sentinel.conf &&
+            echo "sentinel resolve-hostnames yes" >> /etc/sentinel.conf &&
+            echo "sentinel announce-hostnames yes" >> /etc/sentinel.conf &&
+            echo "sentinel announce-ip ${REDIS_HOSTNAME}" >> /etc/sentinel.conf &&
+            echo "sentinel down-after-milliseconds ${REDIS_SENTINEL_MASTER_NAME} ${REDIS_SENTINEL_DOWN_AFTER_MILLISECONDS}" >> /etc/sentinel.conf &&
+            echo "sentinel failover-timeout ${REDIS_SENTINEL_MASTER_NAME} ${REDIS_SENTINEL_FAILOVER_TIMEOUT}" >> /etc/sentinel.conf &&
+            echo "sentinel parallel-syncs ${REDIS_SENTINEL_MASTER_NAME} ${REDIS_SENTINEL_PARALLEL_SYNCS}" >> /etc/sentinel.conf &&
+            redis-sentinel /etc/sentinel.conf'
+    restart: unless-stopped
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "5"
+        compress: "true"
+    volumes:
+      - redis_sentinel_data:/data
+    networks:
+      - redis_net
+    ports:
+      - ${REDIS_SENTINEL_PORT}:26379
+
+  redisinsight:
+    user: "${USER_ID}:${GROUP_ID}"
+    image: redis/redisinsight
+    container_name: redis_stack_redisinsight
+    restart: unless-stopped
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "5"
+        compress: "true"
+    volumes:
+      - redisinsight_data:/data
+    networks:
+      - redis_net
+    ports:
+      - ${REDISINSIGHT_PORT}:5540
+
+
+
+networks:
+  redis_net:
+    name: redis_stack_net
+    driver: bridge
+    attachable: true
+    driver_opts:
+      com.docker.network.bridge.enable_ip_masquerade: "true"
+      com.docker.network.bridge.enable_icc: "true"
+      com.docker.network.driver.mtu: "1500"
+    ipam:
+      driver: default
+      config:
+        - subnet: ${NETWORK_SUBNET}
+          gateway: ${NETWORK_GATEWAY}
+
+
+
+volumes:
+
+  redis_master_data:
+    name: redis_stack_volume_redis_master
+    driver: local
+    driver_opts:
+      o: bind
+      type: none
+      device: ${REDIS_MASTER_VOLUME_PATH}
+
+  redis_slave_data:
+    name: redis_stack_volume_redis_slave
+    driver: local
+    driver_opts:
+      o: bind
+      type: none
+      device: ${REDIS_SLAVE_VOLUME_PATH}
+
+  redis_sentinel_data:
+    name: redis_stack_volume_redis_sentinel
+    driver: local
+    driver_opts:
+      o: bind
+      type: none
+      device: ${REDIS_SENTINEL_VOLUME_PATH}
+
+  redisinsight_data:
+    name: redis_stack_volume_redisinsight
+    driver: local
+    driver_opts:
+      o: bind
+      type: none
+      device: ${REDISINSIGHT_VOLUME_PATH}
