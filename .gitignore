@@ -1,4 +1,4 @@
-#stack_data/master_data/
-#stack_data/slave_data/
-#stack_data/sentinel_data/
-#stack_data/redisinsight_data/
+stack_data/master_data/
+stack_data/slave_data/
+stack_data/sentinel_data/
+stack_data/redisinsight_data/
